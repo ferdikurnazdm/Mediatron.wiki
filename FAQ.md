@@ -26,4 +26,4 @@ Please open an issue on the [GitHub Issues page](https://github.com/ferdikurnazd
 
 ### How can I contribute?
 
-See the [Contributing](Contributing) page.
+See the [Contributing](https://github.com/ferdikurnazdm/Mediatron/blob/main/CONTRIBUTING.md) page.
