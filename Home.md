@@ -7,6 +7,7 @@
 - **Zero Bloat** — a small, focused codebase built only for performance and simplicity.
 - **CQRS Support** — send commands and queries with strong typing.
 - **Pub/Sub Notifications** — broadcast events to many handlers at once.
+- **Pipeline Behaviors** — wrap logic like logging or validation around your handlers.
 - **Native DI Integration** — works directly with `Microsoft.Extensions.DependencyInjection`.
 - **Fully Tested** — unit tests written with xUnit, FluentAssertions, and NSubstitute.
 - **XML Documented** — good IntelliSense support while coding.
@@ -18,10 +19,11 @@
 - [Core Concepts](Core-Concepts)
 - [Requests and Handlers (CQRS)](Requests-and-Handlers)
 - [Notifications (Pub/Sub)](Notifications)
+- [Pipeline Behaviors](Pipeline-Behaviors)
 - [Dependency Injection Setup](Dependency-Injection)
 - [Testing](Testing)
 - [FAQ](FAQ)
-- [Contributing](https://github.com/ferdikurnazdm/Mediatron/blob/main/CONTRIBUTING.md)
+- [Contributing](Contributing)
 
 ## Project Links
 
