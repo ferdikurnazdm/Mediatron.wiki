@@ -20,10 +20,14 @@ No. Each request (`IRequest` / `IRequest<TResponse>`) must have exactly one hand
 
 Yes. Publishing a notification with no registered handlers will simply do nothing — it will not throw an error.
 
+### How do I add logging or validation around my handlers?
+
+Use a **Pipeline Behavior**. It wraps your handler so you can run code before and after it, without changing the handler. See [Pipeline Behaviors](Pipeline-Behaviors).
+
 ### Where can I report a bug or ask a question?
 
 Please open an issue on the [GitHub Issues page](https://github.com/ferdikurnazdm/Mediatron/issues).
 
 ### How can I contribute?
 
-See the [Contributing](https://github.com/ferdikurnazdm/Mediatron/blob/main/CONTRIBUTING.md) page.
+See the [Contributing](Contributing) page.
