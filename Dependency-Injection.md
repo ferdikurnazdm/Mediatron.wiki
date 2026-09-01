@@ -4,7 +4,7 @@ Mediatron plugs directly into `Microsoft.Extensions.DependencyInjection`, so set
 
 ## Registering Mediatron
 
-Call `AddMediatron` and pass the assembly (or assemblies) that contain your handlers. Mediatron scans that assembly and registers every `IRequestHandler` and `INotificationHandler` it finds.
+Call `AddMediatron` and pass the assembly (or assemblies) that contain your handlers. Mediatron scans that assembly and registers every `IRequestHandler`, `INotificationHandler`, and `IPipelineBehavior` it finds — you do not need to register any of them by hand.
 
 ```csharp
 using Mediatron.Extensions;
@@ -39,5 +39,9 @@ public class ProductsController : ControllerBase
     }
 }
 ```
+
+## Behaviors Are Registered Automatically Too
+
+Any class that implements `IPipelineBehavior<TRequest>` or `IPipelineBehavior<TRequest, TResponse>` in the scanned assembly is registered automatically. This works both for a behavior that applies to **all** requests (an open generic class, like `LoggingBehavior<TRequest, TResponse>`) and a behavior written for **one specific** request (like `CreateProductCommandValidationBehavior`). See [Pipeline Behaviors](Pipeline-Behaviors) for examples.
 
 Next: [Testing](Testing)
