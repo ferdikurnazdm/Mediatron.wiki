@@ -19,6 +19,10 @@ Both are modeled with the same `IRequest` / `IRequest<TResponse>` interfaces, so
 
 Sometimes one action should trigger multiple side effects — for example, sending an email **and** logging an event when a product is created. Mediatron supports this with `INotification` and `INotificationHandler<T>`. One notification can have many handlers, and they all run when the notification is published.
 
+## Pipeline Behaviors
+
+A **Pipeline Behavior** wraps around a request handler, so you can run code before and after it runs — without touching the handler itself. This is useful for cross-cutting concerns like logging, timing, or validation. Behaviors are set up with `IPipelineBehavior<TRequest>` or `IPipelineBehavior<TRequest, TResponse>`, and Mediatron registers them automatically, just like handlers.
+
 ## Main Building Blocks
 
 | Concept | Purpose |
@@ -27,6 +31,7 @@ Sometimes one action should trigger multiple side effects — for example, sendi
 | `IRequestHandler<TRequest, TResponse>` | Contains the logic that handles a request. |
 | `INotification` | Marks a class as an event. |
 | `INotificationHandler<TNotification>` | Contains the logic that reacts to an event. |
+| `IPipelineBehavior<TRequest>` / `IPipelineBehavior<TRequest, TResponse>` | Wraps logic (e.g., logging, validation) around a request handler. |
 | `IMediator` | The main entry point used to send requests and publish notifications. |
 
-See [Requests and Handlers (CQRS)](Requests-and-Handlers) and [Notifications (Pub/Sub)](Notifications) for full examples.
+See [Requests and Handlers (CQRS)](Requests-and-Handlers), [Notifications (Pub/Sub)](Notifications), and [Pipeline Behaviors](Pipeline-Behaviors) for full examples.
