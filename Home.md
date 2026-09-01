@@ -21,7 +21,7 @@
 - [Dependency Injection Setup](Dependency-Injection)
 - [Testing](Testing)
 - [FAQ](FAQ)
-- [Contributing](Contributing)
+- [Contributing](https://github.com/ferdikurnazdm/Mediatron/blob/main/CONTRIBUTING.md)
 
 ## Project Links
 
