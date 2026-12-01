@@ -105,11 +105,18 @@ public sealed class DeleteProductIdValidationBehavior
                 "Product Id must be greater than zero.",
                 nameof(request.ProductId));
         }
+
+        // Continue with the rest of the pipeline and, finally, the handler
+        await next();
     }
 }
 ```
 
-> **Note:** This example behavior does not call `next()`. That means if the ID is valid, the actual handler will still need to be called somewhere in the flow — always call `next()` when you want the pipeline (and the real handler) to continue.
+> **Note:** Always call `next()` when you want the pipeline (and the real handler) to continue. A behavior that returns without calling `next()` stops the request: the handler will not run.
+
+## Order of Execution
+
+When several behaviors apply to the same request, they run in registration order. The first registered behavior is the outermost one: it runs first before the handler and last after it.
 
 ## Registering Behaviors
 

@@ -40,7 +40,9 @@ public class LoggingNotificationHandler : INotificationHandler<ProductCreatedEve
 await _mediator.PublishAsync(new ProductCreatedEvent(42, "Laptop"));
 ```
 
-Both `EmailNotificationHandler` and `LoggingNotificationHandler` will run automatically.
+Both `EmailNotificationHandler` and `LoggingNotificationHandler` will run automatically, one after another. If a handler throws, the exception propagates to the caller of `PublishAsync`.
+
+Publishing a notification that has no handlers does nothing and does not throw.
 
 ## When to Use Notifications vs Requests
 

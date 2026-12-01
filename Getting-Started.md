@@ -4,10 +4,10 @@ This page shows the basic steps to start using Mediatron in your project.
 
 ## 1. Register Mediatron in Dependency Injection
 
-Mediatron can scan your assembly and register all your handlers automatically.
+Mediatron can scan your assembly and register all your handlers, notification handlers and pipeline behaviors automatically.
 
 ```csharp
-using Mediatron.Extensions;
+using Mediatron;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -22,7 +22,7 @@ var app = builder.Build();
 A "request" is a command or a query. Each request needs a handler that contains the logic.
 
 ```csharp
-using Mediatron.Abstractions;
+using Mediatron;
 
 // 1. Define the Command/Query
 public record CreateProductCommand(string Name, decimal Price) : IRequest<int>;
@@ -59,11 +59,20 @@ public class ProductsController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateProductCommand command)
     {
-        var productId = await _mediator.SendAsync<CreateProductCommand, int>(command);
+        // Generic arguments are inferred by the source generator
+        var productId = await _mediator.SendAsync(command);
         return Ok(new { ProductId = productId });
     }
 }
 ```
+
+The explicit form is always available too:
+
+```csharp
+var productId = await _mediator.SendAsync<CreateProductCommand, int>(command);
+```
+
+See [Source Generator](Source-Generator) for how `SendAsync(command)` works.
 
 That's it! Your first command is now working end-to-end.
 

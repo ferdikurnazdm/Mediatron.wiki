@@ -4,7 +4,7 @@ Mediatron's own test suite uses **xUnit**, **FluentAssertions**, and **NSubstitu
 
 ## Running Mediatron's Tests
 
-If you cloned the repository, you can run the test suite with:
+If you cloned the repository (the .NET 10 SDK is required), you can run the test suite with:
 
 ```bash
 dotnet test
@@ -34,13 +34,17 @@ public async Task Handle_Should_Return_Generated_Product_Id()
 
 For controller or service tests, you can substitute `IMediator` with NSubstitute so you don't run real handler logic:
 
+If your code calls the generated `mediator.SendAsync(command)`, note that it is an extension method and can't be mocked itself. It forwards to `SendAsync<TRequest, TResponse>(request, cancellationToken)`, so set up **that** overload:
+
 ```csharp
 [Fact]
 public async Task Create_Should_Return_Ok_With_Product_Id()
 {
     // Arrange
     var mediator = Substitute.For<IMediator>();
-    mediator.SendAsync<CreateProductCommand, int>(Arg.Any<CreateProductCommand>())
+    mediator.SendAsync<CreateProductCommand, int>(
+                Arg.Any<CreateProductCommand>(),
+                Arg.Any<CancellationToken>())
             .Returns(42);
 
     var controller = new ProductsController(mediator);
@@ -52,5 +56,7 @@ public async Task Create_Should_Return_Ok_With_Product_Id()
     result.Should().BeOfType<OkObjectResult>();
 }
 ```
+
+If the code under test calls the explicit `SendAsync<TRequest, TResponse>(request)` overload without a token, set up that overload instead.
 
 Next: [FAQ](FAQ)

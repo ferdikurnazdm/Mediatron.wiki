@@ -16,6 +16,11 @@ Install-Package Mediatron
 
 ## Requirements
 
-- A .NET project that supports modern Dependency Injection (`Microsoft.Extensions.DependencyInjection`).
+- .NET 8.0 or later (the package targets `net8.0` and `net10.0`).
+- `Microsoft.Extensions.DependencyInjection` (installed automatically as a dependency).
+
+## Source Generator
+
+The source generator is bundled inside the `Mediatron` package as an analyzer. You do **not** need to install anything else, and there is nothing to enable. See [Source Generator](Source-Generator).
 
 Once installed, move on to [Getting Started](Getting-Started) to register Mediatron in your app.
