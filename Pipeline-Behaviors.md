@@ -1,139 +1,145 @@
 # Pipeline Behaviors
 
-A **Pipeline Behavior** lets you run code *before* and *after* a request handler, without changing the handler itself. This is useful for things like logging, timing, and validation.
+Pipeline behaviors let you run shared logic around request handlers. Common examples are logging, validation, timing, and caching.
 
-Think of it as a wrapper (or middleware) around your handler.
+## Contracts
 
-## Why Use a Behavior?
+| Request | Behavior | Continuation |
+|---|---|---|
+| `IRequest` | `IPipelineBehavior<TRequest>` | `RequestHandlerDelegate` |
+| `IRequest<TResponse>` | `IPipelineBehavior<TRequest, TResponse>` | `RequestHandlerDelegate<TResponse>` |
 
-Instead of adding logging or validation code inside every handler, you write it once as a behavior. Mediatron then runs it automatically around every matching request.
+Call `next()` to continue to the next behavior or handler.
 
-## The Interfaces
+## Open generic behavior: logging
 
-There are two versions, one for requests that return a value and one for requests that don't:
-
-```csharp
-// For requests with a response (IRequest<TResponse>)
-public interface IPipelineBehavior<in TRequest, TResponse> where TRequest : IRequest<TResponse>
-{
-    Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken);
-}
-
-// For requests without a response (IRequest)
-public interface IPipelineBehavior<in TRequest> where TRequest : IRequest
-{
-    Task Handle(TRequest request, RequestHandlerDelegate next, CancellationToken cancellationToken);
-}
-```
-
-The `next` delegate calls the next step in the pipeline. If your behavior does not call `next()`, the handler (or the next behavior) will not run.
-
-## Example: A Logging Behavior
-
-This behavior logs how long a request takes, for any request that returns a value:
+This example applies to compatible requests that return a response.
 
 ```csharp
-public class LoggingBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
+using Mediatron;
+
+namespace ProductApp;
+
+internal sealed class LoggingBehavior<TRequest, TResponse>
+    : IPipelineBehavior<TRequest, TResponse>
     where TRequest : IRequest<TResponse>
 {
-    private readonly ILogger<LoggingBehavior<TRequest, TResponse>> _logger;
-
-    public LoggingBehavior(ILogger<LoggingBehavior<TRequest, TResponse>> logger)
-    {
-        _logger = logger;
-    }
-
     public async Task<TResponse> Handle(
         TRequest request,
         RequestHandlerDelegate<TResponse> next,
         CancellationToken cancellationToken)
     {
-        string requestName = typeof(TRequest).Name;
+        Console.WriteLine($"Starting {typeof(TRequest).Name}");
 
-        Console.WriteLine($"[LoggingBehavior] Starting request: {requestName}");
-
-        var stopwatch = Stopwatch.StartNew();
-
-        var response = await next();
-
-        stopwatch.Stop();
-
-        Console.WriteLine($"[LoggingBehavior] Finished request: {requestName} in {stopwatch.ElapsedMilliseconds}ms");
-
-        return response;
+        try
+        {
+            return await next();
+        }
+        finally
+        {
+            Console.WriteLine($"Finished {typeof(TRequest).Name}");
+        }
     }
 }
 ```
 
-Because this behavior uses generic types (`TRequest`, `TResponse`), it will run for **every** request in your app.
+## Open generic behavior: performance counter
 
-## Example: A Behavior for One Specific Request (Validation)
-
-You can also write a behavior that only targets one specific request type. This is a common way to add validation:
+This example applies to requests without a response.
 
 ```csharp
-public sealed class CreateProductCommandValidationBehavior
+using System.Diagnostics;
+using Mediatron;
+
+namespace ProductApp;
+
+internal sealed class PerformanceCounterBehavior<TRequest> : IPipelineBehavior<TRequest>
+    where TRequest : IRequest
+{
+    public async Task Handle(
+        TRequest request,
+        RequestHandlerDelegate next,
+        CancellationToken cancellationToken)
+    {
+        long startTimestamp = Stopwatch.GetTimestamp();
+
+        try
+        {
+            await next();
+        }
+        finally
+        {
+            TimeSpan elapsed = Stopwatch.GetElapsedTime(startTimestamp);
+
+            Console.WriteLine($"{typeof(TRequest).Name} took {elapsed.TotalMilliseconds:F3} ms.");
+        }
+    }
+}
+```
+
+The `finally` block runs when the next step completes or throws, including cancellation. The measured time includes the inner pipeline steps.
+
+## Closed generic behavior: validation
+
+This behavior applies only to `CreateProductCommand` from [Getting Started](Getting-Started).
+
+```csharp
+using Mediatron;
+
+namespace ProductApp;
+
+internal sealed class CreateProductCommandValidationBehavior
     : IPipelineBehavior<CreateProductCommand, int>
 {
-    public async Task<int> Handle(
+    public Task<int> Handle(
         CreateProductCommand request,
         RequestHandlerDelegate<int> next,
         CancellationToken cancellationToken)
     {
-        var validator = new CreateProductCommandValidator(request);
-        validator.Validate();
+        cancellationToken.ThrowIfCancellationRequested();
 
-        return await next();
-    }
-}
-```
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.Name);
 
-And the same idea for a request that has no return value:
-
-```csharp
-public sealed class DeleteProductIdValidationBehavior
-    : IPipelineBehavior<DeleteProductCommand>
-{
-    public async Task Handle(
-        DeleteProductCommand request,
-        RequestHandlerDelegate next,
-        CancellationToken cancellationToken)
-    {
-        if (request.ProductId <= 0)
+        if (request.Price <= 0)
         {
-            throw new ArgumentException(
-                "Product Id must be greater than zero.",
-                nameof(request.ProductId));
+            throw new ArgumentOutOfRangeException(nameof(request.Price));
         }
 
-        // Continue with the rest of the pipeline and, finally, the handler
-        await next();
+        return next();
     }
 }
 ```
 
-> **Note:** Always call `next()` when you want the pipeline (and the real handler) to continue. A behavior that returns without calling `next()` stops the request: the handler will not run.
+If validation fails, `next()` is not called and the handler does not run.
 
-## Order of Execution
+## Registration and execution order
 
-When several behaviors apply to the same request, they run in registration order. The first registered behavior is the outermost one: it runs first before the handler and last after it.
+Use `services.AddMediatron()`. Supported behaviors are discovered during compilation and registered as scoped services. Open generic behaviors can use extra generic constraints; incompatible constraints are skipped by Microsoft DI when resolving the behavior collection.
 
-## Registering Behaviors
+Generated registrations are sorted by service type name and then implementation type name, using ordinal string comparison. The executor follows the actual DI registration order. The first registered matching behavior is the outermost one.
 
-You do not need to register behaviors one by one. `AddMediatron(...)` scans your assembly and registers every class that implements `IPipelineBehavior<>` automatically, the same way it registers your request and notification handlers:
-
-```csharp
-services.AddMediatron(typeof(Program).Assembly);
+```text
+First behavior: before
+  Second behavior: before
+    Handler
+  Second behavior: after
+First behavior: after
 ```
 
-Both open generic behaviors (like `LoggingBehavior<TRequest, TResponse>`, which applies to all requests) and behaviors targeting one specific request (like `CreateProductCommandValidationBehavior`) are supported.
+There is no custom order attribute in v3.0.0. Do not assume that a behavior called Validation always runs before a behavior called Transaction.
 
-## When to Use a Behavior
+## Short-circuiting and responses
 
-| Use a Behavior when... |
-|---|
-| You want the same logic to run before/after many (or all) handlers, e.g., logging, timing, or caching. |
-| You want to validate a request before its handler runs. |
-| You want to keep cross-cutting logic out of your handlers. |
+A behavior may return a response without calling `next()`, for example on a cache hit. It may also change the response returned by `next()`.
 
-Related pages: [Requests and Handlers (CQRS)](Requests-and-Handlers), [Dependency Injection Setup](Dependency-Injection)
+Calling `next()` several times runs the remaining chain several times. Use this carefully: a handler may have side effects. Mediatron does not retry automatically.
+
+## Important limitation
+
+If no valid behavior is discovered in the application project at compile time, generated request methods call handlers directly. Behaviors registered manually at runtime will not run in that configuration.
+
+If at least one valid behavior is discovered, all generated request methods use `PipelineExecutor`. DI selects the matching behaviors for each request. A request with no matching behaviors still executes its handler.
+
+The mediator resolves the request handler before entering the pipeline. Short-circuiting skips its `Handle()` method, not necessarily its construction.
+
+See [Dependency Injection](Dependency-Injection) and [Source Generator](Source-Generator).

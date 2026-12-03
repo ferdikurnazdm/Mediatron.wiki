@@ -1,81 +1,95 @@
-# Requests and Handlers (CQRS)
+# Requests and Handlers
 
-Requests represent a command or a query. Every request needs exactly one handler.
+A request describes an operation. Each request needs exactly one matching handler in the application project.
 
-## Defining a Request
-
-A request that returns a value implements `IRequest<TResponse>`:
+## Request with a response
 
 ```csharp
-public record CreateProductCommand(string Name, decimal Price) : IRequest<int>;
-```
+using Mediatron;
 
-A request that does not return a value implements `IRequest`:
+namespace ProductApp;
 
-```csharp
-public record DeleteProductCommand(int ProductId) : IRequest;
-```
+public sealed record CreateProductCommand(string Name, decimal Price) : IRequest<int>;
 
-## Defining a Handler
-
-Each request needs a class that implements `IRequestHandler<TRequest, TResponse>` (or `IRequestHandler<TRequest>` when the request returns nothing):
-
-```csharp
-public class CreateProductCommandHandler : IRequestHandler<CreateProductCommand, int>
+internal sealed class CreateProductCommandHandler
+    : IRequestHandler<CreateProductCommand, int>
 {
-    public async Task<int> Handle(CreateProductCommand request, CancellationToken cancellationToken)
+    public Task<int> Handle(
+        CreateProductCommand request,
+        CancellationToken cancellationToken)
     {
-        // Your business logic here (e.g., save to database)
-        int generatedId = 42;
+        cancellationToken.ThrowIfCancellationRequested();
 
-        return await Task.FromResult(generatedId);
+        return Task.FromResult(42);
     }
 }
 ```
 
-A handler for a request without a response looks like this:
+Send it using the generated mediator:
 
 ```csharp
-public class DeleteProductCommandHandler : IRequestHandler<DeleteProductCommand>
+int productId = await mediator.SendAsync(new CreateProductCommand("Laptop", 1000m));
+```
+
+## Request without a response
+
+```csharp
+using Mediatron;
+
+namespace ProductApp;
+
+public sealed record DeleteProductCommand(int ProductId) : IRequest;
+
+internal sealed class DeleteProductCommandHandler : IRequestHandler<DeleteProductCommand>
 {
     public Task Handle(DeleteProductCommand request, CancellationToken cancellationToken)
     {
-        // Your business logic here
+        cancellationToken.ThrowIfCancellationRequested();
+
+        Console.WriteLine($"Deleting product: {request.ProductId}");
+
         return Task.CompletedTask;
     }
 }
 ```
 
-Handlers are found and registered automatically when you call `AddMediatron(...)` during startup. See [Dependency Injection Setup](Dependency-Injection).
-
-## Sending a Request
-
-Use `IMediator.SendAsync` to send a request and get the result. For requests that return a value, the [source generator](Source-Generator) lets you skip the generic arguments:
-
 ```csharp
-var productId = await _mediator.SendAsync(command);
+await mediator.SendAsync(new DeleteProductCommand(42));
 ```
 
-The explicit form always works, and is needed for requests the generator can't handle (for example generic or non-public requests):
+## Other supported request types
+
+Public nested requests and publicly accessible nullable, array, and generic response types are supported. A request itself must be non-generic.
+
+For example, these are valid request declarations when each has a matching handler:
 
 ```csharp
-var productId = await _mediator.SendAsync<CreateProductCommand, int>(command);
+public sealed record ProductDto(int Id, string Name);
+
+public sealed record GetProductQuery(int ProductId) : IRequest<ProductDto?>;
+
+public sealed record GetProductNamesQuery : IRequest<List<string?>>;
+
+public static class GetProduct
+{
+    public sealed record Query(int ProductId) : IRequest<ProductDto?>;
+}
 ```
 
-For requests without a response:
+## Cancellation and exceptions
+
+Every generated `SendAsync()` method accepts an optional cancellation token.
 
 ```csharp
-await _mediator.SendAsync(new DeleteProductCommand(1));
+using CancellationTokenSource source = new();
+
+source.CancelAfter(TimeSpan.FromSeconds(2));
+
+await mediator.SendAsync(new DeleteProductCommand(42), source.Token);
 ```
 
-Both overloads accept an optional `CancellationToken`.
+Cancellation is cooperative: pass the token to asynchronous work and check it where needed. The mediator does not automatically undo changes already made by a handler.
 
-If no handler, or more than one handler, is registered for a request, `SendAsync` throws an `InvalidOperationException`.
+Exceptions propagate to the caller unless a pipeline behavior handles them. Missing or multiple discovered handlers cause compile-time errors. Missing or multiple runtime handler registrations cause `InvalidOperationException`.
 
-## Best Practices
-
-- Keep one handler per request — Mediatron expects a 1-to-1 relationship.
-- Use `record` types for requests to keep them simple and immutable.
-- Put validation and business rules inside the handler, not the controller.
-
-Next: [Notifications (Pub/Sub)](Notifications)
+Next: [Notifications](Notifications).

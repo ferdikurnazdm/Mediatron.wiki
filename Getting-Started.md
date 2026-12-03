@@ -1,79 +1,94 @@
 # Getting Started
 
-This page shows the basic steps to start using Mediatron in your project.
+This guide creates a small console application with a request and a handler. The examples in this Wiki use simple product types for illustration, rather than reproducing the full sample application.
 
-## 1. Register Mediatron in Dependency Injection
+## 1. Create a project and install Mediatron
 
-Mediatron can scan your assembly and register all your handlers, notification handlers and pipeline behaviors automatically.
+```bash
+dotnet new console -n ProductApp -f net8.0
+cd ProductApp
+dotnet add package Mediatron
+```
+
+## 2. Create a request and a handler
+
+Create `CreateProductCommand.cs`:
 
 ```csharp
 using Mediatron;
 
-var builder = WebApplication.CreateBuilder(args);
+namespace ProductApp;
 
-// Register Mediatron and scan the current assembly for handlers
-builder.Services.AddMediatron(typeof(Program).Assembly);
-
-var app = builder.Build();
+public sealed record CreateProductCommand(string Name, decimal Price) : IRequest<int>;
 ```
 
-## 2. Create a Request and a Handler
-
-A "request" is a command or a query. Each request needs a handler that contains the logic.
+Create `CreateProductCommandHandler.cs`:
 
 ```csharp
 using Mediatron;
 
-// 1. Define the Command/Query
-public record CreateProductCommand(string Name, decimal Price) : IRequest<int>;
+namespace ProductApp;
 
-// 2. Define the Handler
-public class CreateProductCommandHandler : IRequestHandler<CreateProductCommand, int>
+internal sealed class CreateProductCommandHandler
+    : IRequestHandler<CreateProductCommand, int>
 {
-    public async Task<int> Handle(CreateProductCommand request, CancellationToken cancellationToken)
+    public Task<int> Handle(
+        CreateProductCommand request,
+        CancellationToken cancellationToken)
     {
-        // Your business logic here (e.g., save to database)
-        int generatedId = 42;
+        cancellationToken.ThrowIfCancellationRequested();
 
-        return await Task.FromResult(generatedId);
+        Console.WriteLine($"Creating product: {request.Name}");
+
+        return Task.FromResult(42);
     }
 }
 ```
 
-## 3. Send the Request
+A real handler would save the product and return its ID. This example returns a fixed value.
 
-Inject `IMediator` into your controller or service, then send the request.
+## 3. Register Mediatron and send the request
 
-```csharp
-[ApiController]
-[Route("api/[controller]")]
-public class ProductsController : ControllerBase
-{
-    private readonly IMediator _mediator;
-
-    public ProductsController(IMediator mediator)
-    {
-        _mediator = mediator;
-    }
-
-    [HttpPost]
-    public async Task<IActionResult> Create([FromBody] CreateProductCommand command)
-    {
-        // Generic arguments are inferred by the source generator
-        var productId = await _mediator.SendAsync(command);
-        return Ok(new { ProductId = productId });
-    }
-}
-```
-
-The explicit form is always available too:
+Replace `Program.cs` with:
 
 ```csharp
-var productId = await _mediator.SendAsync<CreateProductCommand, int>(command);
+using Mediatron;
+using Microsoft.Extensions.DependencyInjection;
+using ProductApp;
+
+ServiceCollection services = new();
+
+_ = services.AddMediatron();
+
+using ServiceProvider serviceProvider = services.BuildServiceProvider(
+    new ServiceProviderOptions
+    {
+        ValidateScopes = true,
+        ValidateOnBuild = true
+    });
+
+using IServiceScope scope = serviceProvider.CreateScope();
+
+IMediator mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+
+int productId = await mediator.SendAsync(new CreateProductCommand("Laptop", 1000m));
+
+Console.WriteLine($"Product ID: {productId}");
 ```
 
-See [Source Generator](Source-Generator) for how `SendAsync(command)` works.
+Run the application:
 
-That's it! Your first command is now working end-to-end.
+```bash
+dotnet run
+```
 
-Next, read [Requests and Handlers (CQRS)](Requests-and-Handlers) and [Notifications (Pub/Sub)](Notifications) to learn more.
+Expected output:
+
+```text
+Creating product: Laptop
+Product ID: 42
+```
+
+The generator creates `IMediator`, `Mediator`, and `AddMediatron()` during compilation. No manual handler registration or generic dispatch arguments are needed.
+
+Next: [Requests and Handlers](Requests-and-Handlers).

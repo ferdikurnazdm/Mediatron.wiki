@@ -1,14 +1,14 @@
 # Installation
 
-Mediatron is available as a NuGet package. You can add it to your .NET project using the .NET CLI.
+Install Mediatron in the project that defines your requests, notifications, handlers, and pipeline behaviors.
 
-## Using the .NET CLI
+## .NET CLI
 
 ```bash
 dotnet add package Mediatron
 ```
 
-## Using the Package Manager Console
+## Package Manager Console
 
 ```powershell
 Install-Package Mediatron
@@ -16,11 +16,12 @@ Install-Package Mediatron
 
 ## Requirements
 
-- .NET 8.0 or later (the package targets `net8.0` and `net10.0`).
-- `Microsoft.Extensions.DependencyInjection` (installed automatically as a dependency).
+- .NET 8 or later. The package targets `net8.0` and `net10.0`.
+- Microsoft.Extensions.DependencyInjection.
+- A C# compiler that supports Roslyn incremental source generators. Use a supported .NET SDK for your target framework.
 
-## Source Generator
+The source generator is included in the NuGet package. You do not need a separate generator package.
 
-The source generator is bundled inside the `Mediatron` package as an analyzer. You do **not** need to install anything else, and there is nothing to enable. See [Source Generator](Source-Generator).
+If your application has several projects, keep the mediator declarations in one application project. Reference that project from your executable or API project. See [Dependency Injection](Dependency-Injection).
 
-Once installed, move on to [Getting Started](Getting-Started) to register Mediatron in your app.
+Next: [Getting Started](Getting-Started).

@@ -1,55 +1,79 @@
-# Notifications (Pub/Sub)
+# Notifications
 
-Notifications let you broadcast an event to multiple handlers. This is useful when one action should trigger several side effects.
+Notifications allow several handlers to react to the same event inside the application.
 
-## Defining a Notification
-
-```csharp
-public record ProductCreatedEvent(int ProductId, string ProductName) : INotification;
-```
-
-## Defining Handlers
-
-You can create as many handlers as you need for the same notification. All of them will run when the notification is published.
+## Define a notification and handlers
 
 ```csharp
-// Handler A - Send Email
-public class EmailNotificationHandler : INotificationHandler<ProductCreatedEvent>
+using Mediatron;
+
+namespace ProductApp;
+
+public sealed record ProductCreatedEvent(int ProductId, string ProductName) : INotification;
+
+internal sealed class EmailNotificationHandler : INotificationHandler<ProductCreatedEvent>
 {
-    public async Task Handle(ProductCreatedEvent notification, CancellationToken cancellationToken)
+    public Task Handle(ProductCreatedEvent notification, CancellationToken cancellationToken)
     {
-        // Send email logic...
-        await Task.CompletedTask;
+        cancellationToken.ThrowIfCancellationRequested();
+
+        Console.WriteLine($"Sending email for product {notification.ProductId}");
+
+        return Task.CompletedTask;
     }
 }
 
-// Handler B - Write a log entry (example of a second handler)
-public class LoggingNotificationHandler : INotificationHandler<ProductCreatedEvent>
+internal sealed class StockNotificationHandler : INotificationHandler<ProductCreatedEvent>
 {
-    public async Task Handle(ProductCreatedEvent notification, CancellationToken cancellationToken)
+    public Task Handle(ProductCreatedEvent notification, CancellationToken cancellationToken)
     {
-        // Logging logic...
-        await Task.CompletedTask;
+        cancellationToken.ThrowIfCancellationRequested();
+
+        Console.WriteLine($"Updating stock for {notification.ProductName}");
+
+        return Task.CompletedTask;
     }
 }
 ```
 
-## Publishing a Notification
+The generator discovers and registers both handlers. Publish the notification using the generated mediator:
 
 ```csharp
-await _mediator.PublishAsync(new ProductCreatedEvent(42, "Laptop"));
+await mediator.PublishAsync(new ProductCreatedEvent(42, "Laptop"));
 ```
 
-Both `EmailNotificationHandler` and `LoggingNotificationHandler` will run automatically, one after another. If a handler throws, the exception propagates to the caller of `PublishAsync`.
+## Publishing from a request handler
 
-Publishing a notification that has no handlers does nothing and does not throw.
+A request handler can receive `IMediator` through its constructor and publish an event. For example, replace the handler from [Getting Started](Getting-Started) with:
 
-## When to Use Notifications vs Requests
+```csharp
+internal sealed class CreateProductCommandHandler(IMediator mediator)
+    : IRequestHandler<CreateProductCommand, int>
+{
+    public async Task<int> Handle(
+        CreateProductCommand request,
+        CancellationToken cancellationToken)
+    {
+        int productId = 42;
 
-| Use a Request when... | Use a Notification when... |
-|---|---|
-| You need a single, direct answer. | You want to inform many parts of the app about something that happened. |
-| Only one handler should run. | Zero, one, or many handlers can react. |
-| Example: `CreateProductCommand` | Example: `ProductCreatedEvent` |
+        await mediator.PublishAsync(
+            new ProductCreatedEvent(productId, request.Name),
+            cancellationToken);
 
-Next: [Dependency Injection Setup](Dependency-Injection)
+        return productId;
+    }
+}
+```
+
+## Execution rules
+
+- A notification may have zero, one, or multiple handlers.
+- Handlers run one at a time in DI registration order.
+- Publishing completes after all handlers complete successfully.
+- If a handler throws or observes cancellation by throwing, the exception reaches the caller and the remaining handlers are not executed.
+- With no handlers, publishing completes successfully.
+- Request pipeline behaviors do not wrap notifications.
+
+Notifications are in-process messages, not a message broker or a durable event queue. Publishing does not provide automatic retries or rollback.
+
+Next: [Pipeline Behaviors](Pipeline-Behaviors).

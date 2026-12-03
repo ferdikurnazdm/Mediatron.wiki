@@ -1,34 +1,30 @@
 # Welcome to the Mediatron Wiki
 
-**Mediatron** is a lightweight, high-performance mediator library for .NET. It gives you a simple way to use the **CQRS** (Command Query Responsibility Segregation) pattern and a **Publish/Subscribe** notification system, using modern Dependency Injection. It also ships with a compile-time **source generator** that lets you call `SendAsync(request)` without writing generic arguments.
+**Mediatron** is a lightweight, strongly typed, source-generated mediator library for .NET.
 
-## Why Mediatron?
+It helps you send requests, publish in-process notifications, and add common logic such as logging and validation through pipeline behaviors.
 
-- **Zero Bloat** — a small, focused codebase built only for performance and simplicity.
-- **CQRS Support** — send commands and queries with strong typing.
-- **Pub/Sub Notifications** — broadcast events to many handlers at once.
-- **Pipeline Behaviors** — wrap logic like logging or validation around your handlers.
-- **Source Generator** — `mediator.SendAsync(request)` with no generic arguments, generated at compile time.
-- **Native DI Integration** — works directly with `Microsoft.Extensions.DependencyInjection`.
-- **Fully Tested** — unit tests written with xUnit, FluentAssertions, and NSubstitute.
-- **XML Documented** — good IntelliSense support while coding.
+Mediatron generates the mediator and its dependency injection registrations at compile time. There is no runtime assembly scanning or reflection-based dispatch.
 
-## Wiki Pages
+## Documentation
 
 - [Installation](Installation)
 - [Getting Started](Getting-Started)
 - [Core Concepts](Core-Concepts)
-- [Requests and Handlers (CQRS)](Requests-and-Handlers)
-- [Notifications (Pub/Sub)](Notifications)
+- [Requests and Handlers](Requests-and-Handlers)
+- [Notifications](Notifications)
 - [Pipeline Behaviors](Pipeline-Behaviors)
+- [Dependency Injection](Dependency-Injection)
 - [Source Generator](Source-Generator)
-- [Dependency Injection Setup](Dependency-Injection)
 - [Testing](Testing)
+- [Migration Guide (2.x to 3.0)](Migration-Guide)
 - [FAQ](FAQ)
-- [Contributing](https://github.com/ferdikurnazdm/Mediatron/blob/main/CONTRIBUTING.md)
 
-## Project Links
+## Project links
 
 - [GitHub Repository](https://github.com/ferdikurnazdm/Mediatron)
-- [License (MIT)](https://github.com/ferdikurnazdm/Mediatron/blob/main/LICENSE)
+- [NuGet Package](https://www.nuget.org/packages/Mediatron)
+- [Sample Application](https://github.com/ferdikurnazdm/Mediatron/tree/main/sample)
 - [Changelog](https://github.com/ferdikurnazdm/Mediatron/blob/main/CHANGELOG.md)
+- [Contributing](https://github.com/ferdikurnazdm/Mediatron/blob/main/CONTRIBUTING.md)
+- [MIT License](https://github.com/ferdikurnazdm/Mediatron/blob/main/LICENSE)

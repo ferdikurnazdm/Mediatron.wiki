@@ -1,45 +1,49 @@
 # FAQ
 
-### What is Mediatron?
+## What is Mediatron?
 
-Mediatron is a lightweight mediator library for .NET. It helps you implement the CQRS pattern and Pub/Sub notifications with minimal setup.
+A lightweight, strongly typed, source-generated mediator for .NET. It supports requests, notifications, and pipeline behaviors.
 
-### How is Mediatron different from MediatR?
+## Do I need another package for source generation?
 
-Mediatron aims to be a smaller, simpler alternative. It focuses on the core mediator features: sending requests, publishing notifications and pipeline behaviors, with native support for `Microsoft.Extensions.DependencyInjection` and a compile-time source generator for typed `SendAsync`.
+No. The generator is included in the Mediatron NuGet package.
 
-### Do I need a specific .NET version?
+## Why is AddMediatron() or IMediator missing?
 
-The package targets `net8.0` and `net10.0`, so it works with .NET 8 or later. Check the [NuGet package page](https://www.nuget.org/packages/Mediatron) for details.
+Check that the application project references Mediatron, contains at least one valid request with a matching handler or a valid notification, and builds successfully. Check generator diagnostics. A project containing only behaviors does not generate a mediator.
 
-### Do I need to install the source generator separately?
+## Why does SendAsync() or PublishAsync() not compile?
 
-No. It is bundled in the `Mediatron` package. See [Source Generator](Source-Generator).
+Check that your message is public and non-generic, and that the request has exactly one matching handler. Response types must also be publicly accessible. See [Source Generator](Source-Generator) for the diagnostic list.
 
-### Why doesn't `SendAsync(request)` compile for my request?
+## Can I use a mediator across projects?
 
-The generated method exists only for public, non-generic, non-nested requests that implement `IRequest<TResponse>` and have a publicly accessible response type. Check the diagnostics `MED001`–`MED006` in your build output, or use the explicit `SendAsync<TRequest, TResponse>(request)` call, which always works.
+Yes. Generate it in one application project and reference that project from the consumer. Separate generated mediators are not automatically combined. See [Dependency Injection](Dependency-Injection).
 
-### What changed in version 2.0?
+## Can a notification have zero handlers?
 
-`IRequest<TResponse>` no longer inherits from `IRequest`, and the source generator was added. See the [Changelog](https://github.com/ferdikurnazdm/Mediatron/blob/main/CHANGELOG.md).
+Yes. Publishing completes successfully without calling any handlers.
 
-### Can one request have more than one handler?
+## Do notification handlers run in parallel?
 
-No. Each request (`IRequest` / `IRequest<TResponse>`) must have exactly one handler. With none or several, `SendAsync` throws an `InvalidOperationException`. If you need multiple handlers to react to the same thing, use a **notification** instead. See [Notifications (Pub/Sub)](Notifications).
+No. They run sequentially in DI registration order.
 
-### Can a notification have zero handlers?
+## Why is my manually registered behavior not running?
 
-Yes. Publishing a notification with no registered handlers will simply do nothing — it will not throw an error.
+If no valid behavior was discovered at compile time, generated requests use direct handler dispatch. See [Pipeline Behaviors](Pipeline-Behaviors).
 
-### How do I add logging or validation around my handlers?
+## Can I control behavior order with an attribute?
 
-Use a **Pipeline Behavior**. It wraps your handler so you can run code before and after it, without changing the handler. See [Pipeline Behaviors](Pipeline-Behaviors).
+Not in v3.0.0. The generated registration order is deterministic, and execution follows DI registration order.
 
-### Where can I report a bug or ask a question?
+## Does cancellation undo a database change?
 
-Please open an issue on the [GitHub Issues page](https://github.com/ferdikurnazdm/Mediatron/issues).
+No. Cancellation is cooperative and does not automatically roll back side effects. Use appropriate transaction handling in your application.
 
-### How can I contribute?
+## What changed in v3.0.0?
 
-See the [Contributing](https://github.com/ferdikurnazdm/Mediatron/blob/main/CONTRIBUTING.md) page.
+The mediator and its registration method are now generated at compile time. See the [Migration Guide](Migration-Guide).
+
+## Where can I report an issue?
+
+Use [GitHub Issues](https://github.com/ferdikurnazdm/Mediatron/issues). See the [contribution guide](https://github.com/ferdikurnazdm/Mediatron/blob/main/CONTRIBUTING.md) for contribution instructions.

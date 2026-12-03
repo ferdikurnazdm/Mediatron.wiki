@@ -1,40 +1,72 @@
 # Source Generator
 
-Mediatron includes a Roslyn incremental source generator (`Mediatron.SourceGenerators`). It is bundled inside the `Mediatron` NuGet package, so there is nothing extra to install or enable.
+Mediatron includes a Roslyn incremental source generator in the main NuGet package.
 
-## What it does
+## What is generated?
 
-At compile time it finds every request that implements `IRequest<TResponse>` and generates a strongly typed `SendAsync` extension method for it.
+When the application contains valid messages, the generator creates:
 
-Without the generator:
+- A public partial `Mediatron.IMediator` interface and a sealed partial `Mediatron.Mediator` implementation.
+- Strongly typed `SendAsync()` methods for valid requests.
+- Strongly typed `PublishAsync()` methods for valid notifications.
+- `ServiceCollectionExtensions.AddMediatron()` for automatic DI registration.
 
-```csharp
-int id = await mediator.SendAsync<CreateProductCommand, int>(command);
-```
+Unlike v2, dispatch methods are instance methods, not extension methods forwarding to a generic runtime mediator.
 
-With the generator:
-
-```csharp
-int id = await mediator.SendAsync(command);
-```
-
-The generated method simply forwards to `SendAsync<TRequest, TResponse>(request, cancellationToken)`. There is no extra reflection, caching or dynamic dispatch at runtime.
-
-## Generated code
-
-For each assembly one static class is generated in the `Mediatron` namespace, named `Generated_<AssemblyName>_MediatorExtensions` (non-alphanumeric characters in the assembly name are escaped). Because each assembly gets its own class, solutions with several projects don't collide, and requests defined in another project work as long as that project is compiled with Mediatron too.
-
-Each method looks like this:
+A simplified generated request method looks like this:
 
 ```csharp
-public static Task<int> SendAsync(
-    this IMediator mediator,
+public Task<int> SendAsync(
     CreateProductCommand request,
     CancellationToken cancellationToken = default)
-    => mediator.SendAsync<CreateProductCommand, int>(request, cancellationToken);
+{
+    IRequestHandler<CreateProductCommand, int> handler =
+        ResolveHandler<IRequestHandler<CreateProductCommand, int>>();
+
+    return handler.Handle(request, cancellationToken);
+}
 ```
 
-To inspect the output, enable generated files in your project:
+When valid pipeline behaviors exist, the return statement calls `PipelineExecutor.ExecuteAsync()` instead. The executor resolves matching behaviors through DI at runtime. Discovery and registration code generation happen at compile time, not pipeline execution.
+
+## Supported declarations
+
+- Public, concrete, non-generic request and notification classes, records, and non-ref-like structs.
+- Public nested messages with publicly accessible containing types.
+- Publicly accessible response types, including nullable, array, and generic response types.
+- Accessible concrete handler classes, including internal and nested classes. Open generic request and notification handlers are not supported.
+- Accessible concrete closed and supported open generic behavior classes.
+- Partial declarations are discovered once. File-local message and implementation types are not supported for automatic generation or registration.
+
+For open generic behaviors, the implementation generic parameters must match the service parameters in number and order. Partially closed or reordered generic mappings and behaviors inside generic containing types are not supported.
+
+## Diagnostics
+
+All active Mediatron diagnostics below are errors in v3.0.0.
+
+| ID | Meaning |
+|---|---|
+| `MED001` | Request type is not publicly accessible. |
+| `MED002` | Response type is not publicly accessible. |
+| `MED003` | Request implements multiple response request interfaces. |
+| `MED004` | Generic request is not supported. |
+| `MED006` | Request implements both `IRequest` and `IRequest<TResponse>`. |
+| `MED007` | No matching request handler was discovered. |
+| `MED008` | Multiple matching request handlers were discovered. |
+| `MED009` | Notification type is not publicly accessible. |
+| `MED010` | Generic notification is not supported. |
+| `MED011` | Pipeline behavior is not accessible from generated code. |
+| `MED012` | Open generic pipeline behavior cannot be registered for its service type. |
+
+`MED005` was removed because public nested requests are now supported. There is no generic runtime dispatch fallback for unsupported messages.
+
+## Viewing generated code
+
+In Visual Studio, expand **Dependencies > Analyzers > Mediatron.SourceGenerators > MediatorGenerator** in the application project.
+
+Generated source files use compact, deterministic names such as `Mediator.Request.CreateProductCommand.<hash>.g.cs` and `Mediator.Notification.ProductCreatedEvent.<hash>.g.cs`. The hash is based on the full type name.
+
+If you need physical generated files for debugging, you can temporarily add this to the project file:
 
 ```xml
 <PropertyGroup>
@@ -43,33 +75,10 @@ To inspect the output, enable generated files in your project:
 </PropertyGroup>
 ```
 
-## Supported shapes
+This is optional. Do not add generated files to your normal source code or commit them.
 
-- Classes, records and structs that are **public**, **non-generic** and **not nested**.
-- Response types that are publicly accessible, including nullable, array and complex generic types (e.g. `IRequest<List<ProductDto>?>`).
-- Partial request declarations are generated once.
+## Incremental generation
 
-Requests without a response (`IRequest`) need no generation: `SendAsync(request)` already infers its type argument.
+Request, notification, and behavior discovery use separate incremental pipelines. The generator reuses unchanged results where possible. Request source generation depends on whether any valid behavior exists, rather than on the full behavior registration list.
 
-## Diagnostics
-
-When a request cannot get a generated `SendAsync`, the generator reports a diagnostic. The request itself still works with the explicit `SendAsync<TRequest, TResponse>` call.
-
-| ID | Severity | Meaning |
-| --- | --- | --- |
-| `MED001` | Info | Request type is not public. |
-| `MED002` | Info | Response type is not publicly accessible. |
-| `MED003` | Warning | Request implements multiple `IRequest<TResponse>` interfaces. |
-| `MED004` | Info | Request is generic. |
-| `MED005` | Info | Request is nested. |
-| `MED006` | Warning | Request implements both `IRequest` and `IRequest<TResponse>`. |
-
-## Using it across projects
-
-In a Clean Architecture solution, reference Mediatron from the project that defines the requests (e.g. `Application`) and call `SendAsync(request)` from the consuming project (e.g. a Web API) with `using Mediatron;`. See `sample/Mediatron.Sample.Application` and `sample/Mediatron.Sample` in the repository.
-
-## Mocking generated methods in tests
-
-The generated method forwards to the overload that takes a `CancellationToken`. When you substitute `IMediator`, set up that overload. See [Testing](Testing).
-
-Related pages: [Requests and Handlers (CQRS)](Requests-and-Handlers), [Getting Started](Getting-Started)
+See [Dependency Injection](Dependency-Injection) for multi-project usage.

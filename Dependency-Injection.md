@@ -1,52 +1,63 @@
-# Dependency Injection Setup
+# Dependency Injection
 
-Mediatron plugs directly into `Microsoft.Extensions.DependencyInjection`, so setup only takes one line.
+Mediatron integrates with `Microsoft.Extensions.DependencyInjection`. Its registrations are generated at compile time.
 
-## Registering Mediatron
-
-Call `AddMediatron` and pass the assembly that contains your handlers. Mediatron scans that assembly and registers every `IRequestHandler`, `INotificationHandler`, and `IPipelineBehavior` it finds — you do not need to register any of them by hand.
+## Register Mediatron
 
 ```csharp
 using Mediatron;
+using Microsoft.Extensions.DependencyInjection;
 
-var builder = WebApplication.CreateBuilder(args);
+ServiceCollection services = new();
 
-builder.Services.AddMediatron(typeof(Program).Assembly);
-
-var app = builder.Build();
+_ = services.AddMediatron();
 ```
 
-## Registering Handlers from Multiple Assemblies
+For ASP.NET Core, use `builder.Services.AddMediatron()` during startup.
 
-`AddMediatron` takes a single `Assembly`. If your handlers live in a different project (a common setup in layered applications), pass that assembly's type. If they are spread over several projects, call `AddMediatron` once per assembly:
+The generated method registers the mediator, supported request handlers, notification handlers, and pipeline behaviors. It does not scan assemblies at runtime.
 
-```csharp
-builder.Services.AddMediatron(typeof(Program).Assembly);
-builder.Services.AddMediatron(typeof(CreateProductCommandHandler).Assembly);
-```
+Register any other application services used by your constructors separately.
 
 ## Lifetimes
 
-`IMediator` and all discovered handlers, notification handlers and behaviors are registered with **scoped** lifetime. They can take any registered service through their constructor (for example `ILogger<T>` or a `DbContext`).
-
-## Using IMediator
-
-Once registered, `IMediator` is available anywhere through constructor injection:
+The generated mediator, handlers, and behaviors use scoped lifetime. In ASP.NET Core, use the normal request scope. In console apps and background services, create a scope explicitly.
 
 ```csharp
-public class ProductsController : ControllerBase
-{
-    private readonly IMediator _mediator;
-
-    public ProductsController(IMediator mediator)
+using ServiceProvider serviceProvider = services.BuildServiceProvider(
+    new ServiceProviderOptions
     {
-        _mediator = mediator;
+        ValidateScopes = true,
+        ValidateOnBuild = true
+    });
+
+using IServiceScope scope = serviceProvider.CreateScope();
+
+IMediator mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+```
+
+## Constructor injection
+
+Handlers and behaviors can receive registered application services through their constructors. Consumers can receive the generated `IMediator` in the same way.
+
+```csharp
+public sealed class ProductService(IMediator mediator)
+{
+    public Task<int> CreateAsync(string name, decimal price, CancellationToken cancellationToken)
+    {
+        return mediator.SendAsync(new CreateProductCommand(name, price), cancellationToken);
     }
 }
 ```
 
-## Behaviors Are Registered Automatically Too
+## Using multiple projects
 
-Any class that implements `IPipelineBehavior<TRequest>` or `IPipelineBehavior<TRequest, TResponse>` in the scanned assembly is registered automatically. This works both for a behavior that applies to **all** requests (an open generic class, like `LoggingBehavior<TRequest, TResponse>`) and a behavior written for **one specific** request (like `CreateProductCommandValidationBehavior`). See [Pipeline Behaviors](Pipeline-Behaviors) for examples.
+Use one application project to define the messages, handlers, and behaviors. Reference Mediatron in that project and reference the application project from your console app or Web API. The consuming project uses the generated mediator and calls its generated registration method.
 
-Next: [Testing](Testing)
+Do not generate independent `Mediatron.IMediator`, `Mediator`, and `ServiceCollectionExtensions` types in several referenced message-bearing projects and expect them to combine into a single mediator. Cross-project consumption of one generated mediator is supported; automatic aggregation of multiple generated mediators is not.
+
+## Manual registrations
+
+Avoid registering discovered components a second time. Duplicate request handler registrations cause a runtime error. Extra notification handlers can run, and extra behaviors can run when pipeline execution is enabled. Microsoft DI determines their runtime ordering.
+
+For the compile-time pipeline activation limitation, see [Pipeline Behaviors](Pipeline-Behaviors).
